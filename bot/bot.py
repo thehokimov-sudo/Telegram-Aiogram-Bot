@@ -4,7 +4,13 @@ import os
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.enums import ChatMemberStatus
+from aiogram.types import (
+    Message,
+    CallbackQuery,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -13,6 +19,7 @@ if not API_TOKEN:
     raise RuntimeError("TELEGRAM_BOT_TOKEN muhit o'zgaruvchisi o'rnatilmagan")
 
 ADMIN_ID = 8666529895
+CHANNEL_ID = -1003670785645
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()
@@ -20,9 +27,45 @@ dp = Dispatcher()
 kino_db = {}
 
 
+async def is_subscribed(user_id: int) -> bool:
+    try:
+        member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=user_id)
+        return member.status not in (
+            ChatMemberStatus.LEFT,
+            ChatMemberStatus.KICKED,
+            ChatMemberStatus.BANNED,
+        )
+    except Exception:
+        return False
+
+
+async def get_subscribe_keyboard() -> InlineKeyboardMarkup:
+    try:
+        invite_link = await bot.export_chat_invite_link(CHANNEL_ID)
+    except Exception:
+        invite_link = "https://t.me/"
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📢 Kanalga a'zo bo'lish", url=invite_link)],
+        [InlineKeyboardButton(text="✅ Tekshirish", callback_data="check_subscription")],
+    ])
+
+
+async def send_subscribe_prompt(message: Message) -> None:
+    keyboard = await get_subscribe_keyboard()
+    await message.answer(
+        "❌ Botdan foydalanish uchun kanalimizga a'zo bo'ling!",
+        reply_markup=keyboard,
+    )
+
+
 @dp.message(Command("start"))
 async def start_cmd(message: Message):
-    await message.answer("🎬 **Kino Botga xush kelibsiz!**\n\nKino ko'rish uchun uning kodini yozib yuboring.")
+    if not await is_subscribed(message.from_user.id):
+        await send_subscribe_prompt(message)
+        return
+    await message.answer(
+        "🎬 **Kino Botga xush kelibsiz!**\n\nKino ko'rish uchun uning kodini yozib yuboring."
+    )
 
 
 @dp.message(F.video)
@@ -34,23 +77,43 @@ async def save_video(message: Message):
             kino_db[kino_code] = file_id
             await message.answer(f"✅ **Kino saqlandi!**\nKod: `{kino_code}`")
         else:
-            await message.answer("⚠️ **Xato!** Videoni yuborayotganingizda izohiga (caption) kino kodini yozing.")
+            await message.answer(
+                "⚠️ **Xato!** Videoni yuborayotganingizda izohiga (caption) kino kodini yozing."
+            )
     else:
         await message.answer("Siz admin emassiz, video yuklay olmaysiz! ❌")
 
 
 @dp.message(F.text)
 async def get_video(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        if not await is_subscribed(message.from_user.id):
+            await send_subscribe_prompt(message)
+            return
+
     code = message.text
     if code in kino_db:
         await bot.send_video(
             message.chat.id,
             kino_db[code],
-            caption=f"🎬 Kino kodi: {code}\n\nDo'stlaringizga ham ulashing!"
+            caption=f"🎬 Kino kodi: {code}\n\nDo'stlaringizga ham ulashing!",
         )
     else:
         if message.from_user.id != ADMIN_ID:
             await message.answer("❌ Afsuski, bunday kodli kino topilmadi.")
+
+
+@dp.callback_query(F.data == "check_subscription")
+async def check_subscription_callback(callback: CallbackQuery):
+    if await is_subscribed(callback.from_user.id):
+        await callback.message.edit_text(
+            "✅ Rahmat! Endi botdan foydalanishingiz mumkin.\n\n"
+            "🎬 Kino ko'rish uchun uning kodini yozib yuboring."
+        )
+    else:
+        await callback.answer(
+            "❌ Siz hali kanalga a'zo bo'lmagansiz!", show_alert=True
+        )
 
 
 async def main():
