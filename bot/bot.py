@@ -12,7 +12,7 @@ API_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 if not API_TOKEN:
     raise RuntimeError("TELEGRAM_BOT_TOKEN muhit o'zgaruvchisi o'rnatilmagan")
 
-ADMIN_ID = 5133363650
+ADMIN_ID = 8666529895
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()
