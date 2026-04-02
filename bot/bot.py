@@ -49,8 +49,10 @@ def get_subscribe_keyboard() -> InlineKeyboardMarkup:
 async def send_subscribe_prompt(message: Message) -> None:
     keyboard = get_subscribe_keyboard()
     await message.answer(
-        "❌ Botdan foydalanish uchun kanalimizga a'zo bo'ling!",
+        "🔒 <b>Botdan foydalanish uchun</b>\n\n"
+        "Quyidagi kanalga obuna bo'ling va <b>Tekshirish</b> tugmasini bosing.",
         reply_markup=keyboard,
+        parse_mode="HTML",
     )
 
 
@@ -103,17 +105,20 @@ async def get_video(message: Message):
 async def check_subscription_callback(callback: CallbackQuery):
     if await is_subscribed(callback.from_user.id):
         await callback.message.edit_text(
-            "✅ Rahmat! Endi botdan foydalanishingiz mumkin.\n\n"
-            "🎬 Kino ko'rish uchun uning kodini yozib yuboring."
+            "✅ <b>Obuna tasdiqlandi!</b>\n\n"
+            "🎬 Kino ko'rish uchun uning kodini yozib yuboring.",
+            parse_mode="HTML",
         )
     else:
         await callback.answer(
-            "❌ Siz hali kanalga a'zo bo'lmagansiz!", show_alert=True
+            "❌ Siz hali kanalga obuna bo'lmagansiz! Avval obuna bo'ling.",
+            show_alert=True,
         )
 
 
 async def main():
     await bot.delete_webhook(drop_pending_updates=True)
+    await bot.set_my_name("Kino bot 🤓")
     await dp.start_polling(bot)
 
 
