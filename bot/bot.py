@@ -29,11 +29,11 @@ kino_db = {}
 
 async def is_subscribed(user_id: int) -> bool:
     try:
-        member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=user_id)
-        return member.status not in (
-            ChatMemberStatus.LEFT,
-            ChatMemberStatus.KICKED,
-            ChatMemberStatus.BANNED,
+        member = await bot.get_chat_member(chat_id="@x1hkmvv", user_id=user_id)
+        return member.status in (
+            ChatMemberStatus.CREATOR,
+            ChatMemberStatus.ADMINISTRATOR,
+            ChatMemberStatus.MEMBER,
         )
     except Exception:
         return False
