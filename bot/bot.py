@@ -2,6 +2,8 @@ import asyncio
 import logging
 import os
 
+from keep_alive import keep_alive
+
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.enums import ChatMemberStatus
@@ -132,8 +134,8 @@ async def check_subscription_callback(callback: CallbackQuery):
 
 
 async def main():
+    keep_alive()
     await bot.delete_webhook(drop_pending_updates=True)
-    await bot.set_my_name("KINO 18+")
     await dp.start_polling(bot)
 
 
