@@ -39,19 +39,15 @@ async def is_subscribed(user_id: int) -> bool:
         return False
 
 
-async def get_subscribe_keyboard() -> InlineKeyboardMarkup:
-    try:
-        invite_link = await bot.export_chat_invite_link(CHANNEL_ID)
-    except Exception:
-        invite_link = "https://t.me/"
+def get_subscribe_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📢 Kanalga a'zo bo'lish", url=invite_link)],
+        [InlineKeyboardButton(text="📢 Kanalga a'zo bo'lish", url="https://t.me/x1hkmvv")],
         [InlineKeyboardButton(text="✅ Tekshirish", callback_data="check_subscription")],
     ])
 
 
 async def send_subscribe_prompt(message: Message) -> None:
-    keyboard = await get_subscribe_keyboard()
+    keyboard = get_subscribe_keyboard()
     await message.answer(
         "❌ Botdan foydalanish uchun kanalimizga a'zo bo'ling!",
         reply_markup=keyboard,
