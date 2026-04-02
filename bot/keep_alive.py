@@ -1,5 +1,5 @@
 from threading import Thread
-from flask import Flask
+from flask import Flask, jsonify
 
 app = Flask(__name__)
 
@@ -7,6 +7,11 @@ app = Flask(__name__)
 @app.route("/")
 def home():
     return "I am alive"
+
+
+@app.route("/api/healthz")
+def healthz():
+    return jsonify({"status": "ok"})
 
 
 def run():

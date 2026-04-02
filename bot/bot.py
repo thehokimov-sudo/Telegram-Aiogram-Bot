@@ -135,8 +135,14 @@ async def check_subscription_callback(callback: CallbackQuery):
 
 async def main():
     keep_alive()
-    await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+    while True:
+        try:
+            logging.info("Bot starting...")
+            await bot.delete_webhook(drop_pending_updates=True)
+            await dp.start_polling(bot)
+        except Exception as e:
+            logging.error(f"Bot crashed: {e}. Restarting in 5 seconds...")
+            await asyncio.sleep(5)
 
 
 if __name__ == "__main__":
