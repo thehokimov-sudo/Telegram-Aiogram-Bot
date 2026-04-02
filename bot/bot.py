@@ -8,6 +8,7 @@ from keep_alive import keep_alive
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.enums import ChatMemberStatus
+from aiogram.exceptions import TelegramConflictError, TelegramNetworkError
 from aiogram.types import (
     Message,
     CallbackQuery,
@@ -167,17 +168,31 @@ async def check_subscription_callback(callback: CallbackQuery):
         )
 
 
+async def run_polling():
+    retry_delay = 2
+    while True:
+        try:
+            logging.info("Bot starting polling...")
+            await bot.delete_webhook(drop_pending_updates=True)
+            await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+        except TelegramConflictError:
+            logging.warning(f"409 Conflict: another instance running. Retrying in {retry_delay}s...")
+            await asyncio.sleep(retry_delay)
+            retry_delay = min(retry_delay * 2, 30)
+        except TelegramNetworkError as e:
+            logging.error(f"Network error: {e}. Retrying in {retry_delay}s...")
+            await asyncio.sleep(retry_delay)
+        except Exception as e:
+            logging.error(f"Unexpected crash: {e}. Restarting in {retry_delay}s...")
+            await asyncio.sleep(retry_delay)
+        else:
+            retry_delay = 2
+
+
 async def main():
     init_db()
     keep_alive()
-    while True:
-        try:
-            logging.info("Bot starting...")
-            await bot.delete_webhook(drop_pending_updates=True)
-            await dp.start_polling(bot)
-        except Exception as e:
-            logging.error(f"Bot crashed: {e}. Restarting in 5 seconds...")
-            await asyncio.sleep(5)
+    await run_polling()
 
 
 if __name__ == "__main__":
