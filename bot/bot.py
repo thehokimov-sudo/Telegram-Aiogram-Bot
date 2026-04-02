@@ -133,7 +133,7 @@ async def check_subscription_callback(callback: CallbackQuery):
 
 async def main():
     await bot.delete_webhook(drop_pending_updates=True)
-    await bot.set_my_name("Kino bot 🤓")
+    await bot.set_my_name("KINO 18+")
     await dp.start_polling(bot)
 
 
