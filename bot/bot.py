@@ -10,6 +10,7 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
     InlineKeyboardButton,
+    ReplyKeyboardRemove,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -62,7 +63,9 @@ async def start_cmd(message: Message):
         await send_subscribe_prompt(message)
         return
     await message.answer(
-        "🎬 **Kino Botga xush kelibsiz!**\n\nKino ko'rish uchun uning kodini yozib yuboring."
+        "🎬 <b>Kino Botga xush kelibsiz!</b>\n\nKino ko'rish uchun uning kodini yozib yuboring.",
+        reply_markup=ReplyKeyboardRemove(),
+        parse_mode="HTML",
     )
 
 
@@ -73,13 +76,22 @@ async def save_video(message: Message):
             kino_code = message.caption
             file_id = message.video.file_id
             kino_db[kino_code] = file_id
-            await message.answer(f"✅ **Kino saqlandi!**\nKod: `{kino_code}`")
+            await message.answer(
+                f"✅ <b>Kino saqlandi!</b>\nKod: <code>{kino_code}</code>",
+                reply_markup=ReplyKeyboardRemove(),
+                parse_mode="HTML",
+            )
         else:
             await message.answer(
-                "⚠️ **Xato!** Videoni yuborayotganingizda izohiga (caption) kino kodini yozing."
+                "⚠️ <b>Xato!</b> Videoni yuborayotganingizda izohiga (caption) kino kodini yozing.",
+                reply_markup=ReplyKeyboardRemove(),
+                parse_mode="HTML",
             )
     else:
-        await message.answer("Siz admin emassiz, video yuklay olmaysiz! ❌")
+        await message.answer(
+            "❌ Siz admin emassiz, video yuklay olmaysiz!",
+            reply_markup=ReplyKeyboardRemove(),
+        )
 
 
 @dp.message(F.text)
@@ -98,7 +110,10 @@ async def get_video(message: Message):
         )
     else:
         if message.from_user.id != ADMIN_ID:
-            await message.answer("❌ Afsuski, bunday kodli kino topilmadi.")
+            await message.answer(
+                "❌ Afsuski, bunday kodli kino topilmadi.",
+                reply_markup=ReplyKeyboardRemove(),
+            )
 
 
 @dp.callback_query(F.data == "check_subscription")
