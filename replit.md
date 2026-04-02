@@ -16,6 +16,24 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Telegram Bot
+
+A Telegram bot built with Python and aiogram 3 (async). Entry point: `bot/bot.py`.
+
+**Run:** `python bot/bot.py` (configured as the "Telegram Bot" workflow)
+
+**Required secret:** `TELEGRAM_BOT_TOKEN`
+
+### Features
+- `/start` — Welcome message with reply keyboard
+- `/help` — List of commands
+- `/about` — Info about the bot
+- `/echo <text>` — Echoes text back
+- `/dismiss` — Removes keyboard
+- Handles text, photos, and stickers
+
+---
+
 ## Structure
 
 ```text
