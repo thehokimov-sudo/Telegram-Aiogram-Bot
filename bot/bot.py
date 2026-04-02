@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 
+from database import init_db, save_kino, get_kino, delete_kino, count_kino
 from keep_alive import keep_alive
 
 from aiogram import Bot, Dispatcher, F
@@ -26,8 +27,6 @@ CHANNEL_ID = -1003670785645
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()
-
-kino_db = {}
 
 
 async def is_subscribed(user_id: int) -> bool:
@@ -71,15 +70,49 @@ async def start_cmd(message: Message):
     )
 
 
+@dp.message(Command("stats"))
+async def stats_cmd(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    total = count_kino()
+    await message.answer(
+        f"📊 <b>Statistika</b>\n\nJami kinolar soni: <b>{total}</b>",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("delete"))
+async def delete_cmd(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    args = message.text.split(maxsplit=1)
+    if len(args) < 2:
+        await message.answer("Foydalanish: /delete &lt;kod&gt;", parse_mode="HTML")
+        return
+    code = args[1].strip()
+    if delete_kino(code):
+        await message.answer(
+            f"🗑 <b>O'chirildi:</b> <code>{code}</code>",
+            parse_mode="HTML",
+        )
+    else:
+        await message.answer(
+            f"❌ <code>{code}</code> kodi topilmadi.",
+            parse_mode="HTML",
+        )
+
+
 @dp.message(F.video)
 async def save_video(message: Message):
     if message.from_user.id == ADMIN_ID:
         if message.caption:
-            kino_code = message.caption
+            kino_code = message.caption.strip()
             file_id = message.video.file_id
-            kino_db[kino_code] = file_id
+            save_kino(kino_code, file_id)
+            total = count_kino()
             await message.answer(
-                f"✅ <b>Kino saqlandi!</b>\nKod: <code>{kino_code}</code>",
+                f"✅ <b>Kino saqlandi!</b>\nKod: <code>{kino_code}</code>\n"
+                f"📦 Jami kinolar: <b>{total}</b>",
                 reply_markup=ReplyKeyboardRemove(),
                 parse_mode="HTML",
             )
@@ -103,11 +136,12 @@ async def get_video(message: Message):
             await send_subscribe_prompt(message)
             return
 
-    code = message.text
-    if code in kino_db:
+    code = message.text.strip()
+    file_id = get_kino(code)
+    if file_id:
         await bot.send_video(
             message.chat.id,
-            kino_db[code],
+            file_id,
             caption=f"🎬 Kino kodi: {code}\n\nDo'stlaringizga ham ulashing!",
         )
     else:
@@ -134,6 +168,7 @@ async def check_subscription_callback(callback: CallbackQuery):
 
 
 async def main():
+    init_db()
     keep_alive()
     while True:
         try:
