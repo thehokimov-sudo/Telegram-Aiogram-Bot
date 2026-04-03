@@ -1,9 +1,10 @@
 import asyncio
 import logging
 import os
+import threading
 
 from database import init_db, save_kino, get_kino, delete_kino, count_kino
-from keep_alive import keep_alive
+from flask import Flask, jsonify
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
@@ -29,6 +30,21 @@ CHANNEL_ID = -1003670785645
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher()
 
+# Flask keep-alive app
+flask_app = Flask(__name__)
+
+
+@flask_app.route("/")
+def home():
+    return "I am alive"
+
+
+@flask_app.route("/api/healthz")
+def healthz():
+    return jsonify({"status": "ok"})
+
+
+# ── Subscription helpers ───────────────────────────────────────────────────────
 
 async def is_subscribed(user_id: int) -> bool:
     try:
@@ -50,14 +66,15 @@ def get_subscribe_keyboard() -> InlineKeyboardMarkup:
 
 
 async def send_subscribe_prompt(message: Message) -> None:
-    keyboard = get_subscribe_keyboard()
     await message.answer(
         "🔒 <b>Botdan foydalanish uchun</b>\n\n"
         "Quyidagi kanalga obuna bo'ling va <b>Tekshirish</b> tugmasini bosing.",
-        reply_markup=keyboard,
+        reply_markup=get_subscribe_keyboard(),
         parse_mode="HTML",
     )
 
+
+# ── Handlers ───────────────────────────────────────────────────────────────────
 
 @dp.message(Command("start"))
 async def start_cmd(message: Message):
@@ -92,15 +109,9 @@ async def delete_cmd(message: Message):
         return
     code = args[1].strip()
     if delete_kino(code):
-        await message.answer(
-            f"🗑 <b>O'chirildi:</b> <code>{code}</code>",
-            parse_mode="HTML",
-        )
+        await message.answer(f"🗑 <b>O'chirildi:</b> <code>{code}</code>", parse_mode="HTML")
     else:
-        await message.answer(
-            f"❌ <code>{code}</code> kodi topilmadi.",
-            parse_mode="HTML",
-        )
+        await message.answer(f"❌ <code>{code}</code> kodi topilmadi.", parse_mode="HTML")
 
 
 @dp.message(F.video)
@@ -136,7 +147,6 @@ async def get_video(message: Message):
         if not await is_subscribed(message.from_user.id):
             await send_subscribe_prompt(message)
             return
-
     code = message.text.strip()
     file_id = get_kino(code)
     if file_id:
@@ -168,15 +178,22 @@ async def check_subscription_callback(callback: CallbackQuery):
         )
 
 
-async def run_polling():
+# ── Polling loop (runs in its own thread + event loop) ─────────────────────────
+
+async def polling_loop():
     retry_delay = 2
     while True:
         try:
-            logging.info("Bot starting polling...")
+            logging.info("Bot polling started...")
             await bot.delete_webhook(drop_pending_updates=True)
-            await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+            await dp.start_polling(
+                bot,
+                allowed_updates=dp.resolve_used_update_types(),
+                handle_signals=False,
+            )
+            retry_delay = 2
         except TelegramConflictError:
-            logging.warning(f"409 Conflict: another instance running. Retrying in {retry_delay}s...")
+            logging.warning(f"409 Conflict — another instance active. Retrying in {retry_delay}s...")
             await asyncio.sleep(retry_delay)
             retry_delay = min(retry_delay * 2, 30)
         except TelegramNetworkError as e:
@@ -185,15 +202,22 @@ async def run_polling():
         except Exception as e:
             logging.error(f"Unexpected crash: {e}. Restarting in {retry_delay}s...")
             await asyncio.sleep(retry_delay)
-        else:
-            retry_delay = 2
 
 
-async def main():
-    init_db()
-    keep_alive()
-    await run_polling()
+def start_polling_thread():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    loop.run_until_complete(polling_loop())
 
+
+# ── Entry point ────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    init_db()
+
+    # Telegram polling runs in a background thread (non-blocking)
+    t = threading.Thread(target=start_polling_thread, daemon=True)
+    t.start()
+
+    # Flask runs on the main thread — keeps the process alive
+    flask_app.run(host="0.0.0.0", port=8000, use_reloader=False)
