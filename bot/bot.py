@@ -218,6 +218,19 @@ if __name__ == "__main__":
     # Telegram polling runs in a background thread (non-blocking)
     t = threading.Thread(target=start_polling_thread, daemon=True)
     t.start()
+    
+    # Flask runs on the main thread — keeps the process 
 
-    # Flask runs on the main thread — keeps the process alive
+@flask_app.route('/')
+def index():
+    return "Bot is running!"
+
+if __name__ == "__main__":
+    init_db()
+    t = threading.Thread(target=start_polling_thread, daemon=True)
+    t.start()
+
     flask_app.run(host="0.0.0.0", port=8000, use_reloader=False)
+
+
+
